@@ -6,7 +6,15 @@ include(ExternalProject)
 message(STATUS "[minimal_ros2] Layer: orocos_kdl (Orocos Kinematics and Dynamics Library)")
 
 set(EXTRA_OROCOS_ARGS "")
-if(APPLE)
+set(OROCOS_KDL_DEPENDS "")
+if(MINIMAL_ROS2_BUILD_DEPS)
+  list(APPEND OROCOS_KDL_DEPENDS eigen3)
+  list(APPEND EXTRA_OROCOS_ARGS
+    "-DCMAKE_PREFIX_PATH=${CMAKE_INSTALL_PREFIX}"
+    "-DEigen3_DIR=${CMAKE_INSTALL_PREFIX}/share/eigen3/cmake"
+    "-DEIGEN3_INCLUDE_DIR=${CMAKE_INSTALL_PREFIX}/include/eigen3"
+  )
+elseif(APPLE)
   if(EXISTS "/opt/homebrew")
     list(APPEND EXTRA_OROCOS_ARGS "-DCMAKE_PREFIX_PATH=/opt/homebrew")
   elseif(EXISTS "/usr/local")
@@ -24,6 +32,15 @@ endif()
 
 if(DEFINED CMAKE_CXX_COMPILER)
   list(APPEND EXTRA_OROCOS_ARGS "-DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}")
+endif()
+
+get_property(_kdl_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+if(_kdl_multi_config)
+  set(_kdl_config "$<CONFIG>")
+elseif(CMAKE_BUILD_TYPE)
+  set(_kdl_config "${CMAKE_BUILD_TYPE}")
+else()
+  set(_kdl_config "Release")
 endif()
 
 set(OROCOS_KDL_SRC "${CMAKE_SOURCE_DIR}/src/orocos/orocos_kinematics_dynamics/orocos_kdl")
@@ -49,12 +66,16 @@ ExternalProject_Add(orocos_kdl
   PREFIX "${CMAKE_BINARY_DIR}/orocos_kdl-prefix"
   BINARY_DIR "${CMAKE_BINARY_DIR}/orocos_kdl-build"
   INSTALL_DIR "${CMAKE_INSTALL_PREFIX}"
-  BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --parallel ${NCORES}
+  BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --config ${_kdl_config} --parallel ${NCORES}
+  INSTALL_COMMAND ${CMAKE_COMMAND} --install <BINARY_DIR> --config ${_kdl_config}
   CMAKE_ARGS
     -DCMAKE_INSTALL_PREFIX=${CMAKE_INSTALL_PREFIX}
-    -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
+    -DCMAKE_BUILD_TYPE=${_kdl_config}
+    -DCMAKE_POLICY_VERSION_MINIMUM=3.5
     -DCMAKE_CXX_STANDARD=17
     -DCMAKE_CXX_STANDARD_REQUIRED=ON
     -DENABLE_TESTS=OFF
     ${EXTRA_OROCOS_ARGS}
+  DEPENDS
+    ${OROCOS_KDL_DEPENDS}
 )

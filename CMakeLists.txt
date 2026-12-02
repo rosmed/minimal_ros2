@@ -18,6 +18,8 @@ find_package(Python3 COMPONENTS Interpreter REQUIRED)
 # Options
 option(FETCH_SOURCES "Fetch repositories defined in repos/minimal_ros2.repos" ON)
 option(BUILD_TESTING "Build ROS 2 test fixtures" OFF)
+option(MINIMAL_ROS2_BUILD_DEPS "Build third-party dependencies (eigen3, libyaml, spdlog) from source" ON)
+option(CYCLONEDDS_ENABLE_SSL "Enable OpenSSL/Security support in CycloneDDS" OFF)
 set(ROS2_DDS "cyclonedds" CACHE STRING "DDS middleware implementation (cyclonedds or fastdds)")
 
 # Default install prefix to ${CMAKE_CURRENT_SOURCE_DIR}/install if not specified
@@ -30,6 +32,8 @@ message(STATUS " minimal_ros2 Superbuild")
 message(STATUS " Build type:     ${CMAKE_BUILD_TYPE}")
 message(STATUS " Install prefix: ${CMAKE_INSTALL_PREFIX}")
 message(STATUS " DDS Middleware: ${ROS2_DDS}")
+message(STATUS " Build deps:     ${MINIMAL_ROS2_BUILD_DEPS}")
+message(STATUS " CycloneDDS SSL: ${CYCLONEDDS_ENABLE_SSL}")
 message(STATUS " Base Python:    ${Python3_EXECUTABLE} (${Python3_VERSION})")
 message(STATUS "==========================================================")
 
@@ -53,6 +57,11 @@ endif()
 include(External_python_env)
 
 # 3. Modular layers
+if(MINIMAL_ROS2_BUILD_DEPS)
+  include(External_eigen3)
+  include(External_libyaml)
+endif()
+
 include(External_rcutils)
 include(External_rclcpp)
 

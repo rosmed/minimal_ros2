@@ -16,6 +16,8 @@ jobs:
         include:
           - name: macOS
             os: macos-latest
+          - name: Linux
+            os: ubuntu-latest
           - name: Windows
             os: windows-latest
 
@@ -32,39 +34,39 @@ jobs:
           python-version: '3.12'
           architecture: 'x64'
 
-      # macOS System Dependencies
-      - name: Install macOS dependencies
+      # Build tools only (all C/C++ library dependencies are built from source)
+      - name: Install Ninja (macOS)
         if: runner.os == 'macOS'
         run: |
-          brew install ninja libyaml spdlog eigen asio pybind11
+          brew install ninja
+
+      - name: Install Ninja (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build python3-venv
 
       # Windows MSVC Developer Environment
       - name: Set up Visual Studio developer command prompt
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
 
-      # Windows System Dependencies & Configuration
-      - name: Configure Windows environment
+      - name: Enable Windows long paths
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           git config --system core.longpaths true
-          vcpkg install libyaml spdlog eigen3 asio --triplet x64-windows
-          if (Test-Path "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\share\python3") {
-            Remove-Item -Recurse -Force "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\share\python3"
-          }
-          if (Test-Path "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\share\python") {
-            Remove-Item -Recurse -Force "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\share\python"
-          }
 
-      # Configure Superbuild
+      # Configure Superbuild (self-contained: builds eigen3, libyaml, spdlog, console_bridge from source)
       - name: Configure Superbuild (POSIX)
         if: runner.os != 'Windows'
         run: |
           cmake -B build -S . \
             -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX="${{ github.workspace }}/install"
+            -DCMAKE_INSTALL_PREFIX="${{ github.workspace }}/install" \
+            -DMINIMAL_ROS2_BUILD_DEPS=ON \
+            -DCYCLONEDDS_ENABLE_SSL=OFF
 
       - name: Configure Superbuild (Windows)
         if: runner.os == 'Windows'
@@ -75,12 +77,28 @@ jobs:
             -A x64 `
             -DCMAKE_BUILD_TYPE=Release `
             -DCMAKE_INSTALL_PREFIX="${{ github.workspace }}/install" `
-            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+            -DMINIMAL_ROS2_BUILD_DEPS=ON `
+            -DCYCLONEDDS_ENABLE_SSL=OFF
 
       # Build minimal_ros2
       - name: Build minimal_ros2
         run: |
           cmake --build build --config Release --parallel
+
+      # Verify self-containment on macOS (no Homebrew library linkage)
+      - name: Verify no Homebrew library linkage (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          BAD=0
+          for f in install/lib/*.dylib install/opt/*/lib/*.dylib; do
+            [ -f "$f" ] && [ ! -L "$f" ] || continue
+            if otool -L "$f" | tail -n +2 | grep -q "/opt/homebrew"; then
+              echo "Unexpected Homebrew dependency in $f:"
+              otool -L "$f" | grep "/opt/homebrew"
+              BAD=1
+            fi
+          done
+          test "$BAD" -eq 0
 
       # Downstream Verification: Build and run examples/minimal_consumer
       - name: Configure Downstream Example (POSIX)
@@ -91,7 +109,6 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_PREFIX_PATH="${{ github.workspace }}/install"
 
-      # Configure Downstream Example (Windows)
       - name: Configure Downstream Example (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -100,28 +117,23 @@ jobs:
             -G "Visual Studio 18 2026" `
             -A x64 `
             -DCMAKE_BUILD_TYPE=Release `
-            -DCMAKE_PREFIX_PATH="${{ github.workspace }}/install" `
-            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+            -DCMAKE_PREFIX_PATH="${{ github.workspace }}/install"
 
-      # Build Downstream Example
       - name: Build Downstream Example
         run: |
           cmake --build build_example --config Release --parallel
 
-      # Run Downstream Example (POSIX)
       - name: Run Downstream Example (POSIX)
         if: runner.os != 'Windows'
         run: |
           . "${{ github.workspace }}/install/setup.sh"
           ./build_example/minimal_consumer
 
-      # Run Downstream Example (Windows)
       - name: Run Downstream Example (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           . "${{ github.workspace }}\install\setup.ps1"
-          $env:PATH = "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin;$env:PATH"
           .\build_example\Release\minimal_consumer.exe
 
       # Upload Prebuilt minimal_ros2 Archive

@@ -4,7 +4,12 @@
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
 set(MINIMAL_PREFIX_PATH "${CMAKE_INSTALL_PREFIX}")
-if(APPLE)
+if(MINIMAL_ROS2_BUILD_DEPS)
+  list(APPEND MINIMAL_PREFIX_PATH
+    "${CMAKE_INSTALL_PREFIX}/cmake"
+    "${CMAKE_INSTALL_PREFIX}/share/eigen3/cmake"
+  )
+elseif(APPLE)
   if(EXISTS "/opt/homebrew")
     list(APPEND MINIMAL_PREFIX_PATH "/opt/homebrew")
   elseif(EXISTS "/usr/local")
@@ -42,12 +47,32 @@ endif()
 list(REMOVE_DUPLICATES MINIMAL_PREFIX_PATH)
 
 string(REPLACE ";" "\\;" MINIMAL_PREFIX_ESCAPED "${MINIMAL_PREFIX_PATH}")
-set(EXTRA_CMAKE_ARGS "-DCMAKE_PREFIX_PATH=${MINIMAL_PREFIX_ESCAPED}")
+set(EXTRA_CMAKE_ARGS
+  "-DCMAKE_PREFIX_PATH=${MINIMAL_PREFIX_ESCAPED}"
+  "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
+)
+if(MINIMAL_ROS2_BUILD_DEPS)
+  list(APPEND EXTRA_CMAKE_ARGS
+    "-DFORCE_BUILD_VENDOR_PKG=ON"
+    "-DSPDLOG_FMT_EXTERNAL=OFF"
+    "-Dyaml_DIR=${CMAKE_INSTALL_PREFIX}/cmake"
+    "-DEigen3_DIR=${CMAKE_INSTALL_PREFIX}/share/eigen3/cmake"
+    "-DEIGEN3_INCLUDE_DIR=${CMAKE_INSTALL_PREFIX}/include/eigen3"
+  )
+endif()
+if(NOT CYCLONEDDS_ENABLE_SSL)
+  list(APPEND EXTRA_CMAKE_ARGS
+    "-DENABLE_SSL=OFF"
+    "-DENABLE_SECURITY=OFF"
+  )
+endif()
 if(NOT WIN32)
   list(APPEND EXTRA_CMAKE_ARGS "-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=TRUE")
 endif()
 if(APPLE)
-  list(APPEND EXTRA_CMAKE_ARGS "-DCMAKE_INSTALL_RPATH=@loader_path/../../..;@loader_path/..;@loader_path")
+  list(APPEND EXTRA_CMAKE_ARGS "-DCMAKE_INSTALL_RPATH=@loader_path/../../..;@loader_path/..;@loader_path;@loader_path/../opt/spdlog_vendor/lib;@loader_path/../opt/console_bridge_vendor/lib")
+elseif(UNIX)
+  list(APPEND EXTRA_CMAKE_ARGS "-DCMAKE_INSTALL_RPATH=$ORIGIN:$ORIGIN/..:$ORIGIN/../opt/spdlog_vendor/lib:$ORIGIN/../opt/console_bridge_vendor/lib")
 endif()
 if(CMAKE_TOOLCHAIN_FILE)
   list(APPEND EXTRA_CMAKE_ARGS "-DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}")
@@ -55,7 +80,10 @@ endif()
 
 set(COLCON_ENV_CMD ${CMAKE_COMMAND} -E env)
 file(TO_NATIVE_PATH "${BUILD_VENV_BIN_DIR}" _native_venv_bin)
-list(APPEND COLCON_ENV_CMD "--modify" "PATH=path_list_prepend:${_native_venv_bin}")
+list(APPEND COLCON_ENV_CMD
+  "CMAKE_POLICY_VERSION_MINIMUM=3.5"
+  "--modify" "PATH=path_list_prepend:${_native_venv_bin}"
+)
 
 if(WIN32)
   if(DEFINED ENV{VisualStudioVersion})
@@ -130,6 +158,11 @@ if(NCORES EQUAL 0)
   set(NCORES 4)
 endif()
 
+set(_minimal_ros2_deps python_build_env orocos_kdl)
+if(MINIMAL_ROS2_BUILD_DEPS)
+  list(APPEND _minimal_ros2_deps eigen3 libyaml)
+endif()
+
 add_custom_target(minimal_ros2_packages ALL
   COMMAND ${COLCON_ENV_CMD} "${BUILD_COLCON_EXECUTABLE}" build
     --base-paths "${CMAKE_SOURCE_DIR}/src"
@@ -143,9 +176,9 @@ add_custom_target(minimal_ros2_packages ALL
       -DBUILD_TESTING=OFF
       ${EXTRA_CMAKE_ARGS}
   WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
-  DEPENDS python_build_env orocos_kdl
+  DEPENDS ${_minimal_ros2_deps}
   VERBATIM
   COMMENT "Compiling minimal ROS 2 packages into ${CMAKE_INSTALL_PREFIX}..."
 )
 
-add_dependencies(minimal_ros2_packages python_build_env orocos_kdl)
+add_dependencies(minimal_ros2_packages ${_minimal_ros2_deps})

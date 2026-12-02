@@ -39,37 +39,29 @@ minimal_ros2/
 
 ## Prerequisites
 
+By default (`MINIMAL_ROS2_BUILD_DEPS=ON`, `CYCLONEDDS_ENABLE_SSL=OFF`), `minimal_ros2` builds all C/C++ library dependencies (`eigen3`, `libyaml`, `spdlog`, `console_bridge`, `tinyxml2`, `orocos_kdl`, `pybind11`) from source — no Homebrew, `apt`, or `vcpkg` libraries are required.
+
 ### macOS
 1. **Xcode Command Line Tools**:
    ```bash
    xcode-select --install
    ```
-2. **Homebrew Dependencies**:
-   ```bash
-   brew install cmake ninja libyaml spdlog eigen asio pybind11
-   ```
-3. **Python (>= 3.10)**: Any modern Python 3 interpreter.
+2. **CMake (>= 3.25)** and **Python (>= 3.10)** (plus optional `ninja`).
 
 ### Linux (Ubuntu 22.04 / 24.04)
-1. **System Dependencies**:
+1. **Build tools**:
    ```bash
    sudo apt-get update
-   sudo apt-get install -y cmake ninja-build libyaml-dev libspdlog-dev \
-     libeigen3-dev libasio-dev pybind11-dev
+   sudo apt-get install -y build-essential cmake git python3 python3-venv ninja-build
    ```
-2. **Python (>= 3.10)**: `python3` and `python3-venv`.
 
 ### Windows
-1. **Visual Studio 2022** (with "Desktop development with C++").
+1. **Visual Studio 2022 / 2026** (with "Desktop development with C++").
 2. **CMake (>= 3.25)** & **Git**.
 3. **Python (>= 3.10)** installed and in `PATH`.
 4. Enable **Windows Long Paths**:
    ```cmd
    git config --system core.longpaths true
-   ```
-5. **vcpkg Dependencies**:
-   ```cmd
-   vcpkg install libyaml spdlog eigen3 asio --triplet x64-windows
    ```
 
 ---
