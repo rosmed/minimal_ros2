@@ -72,7 +72,13 @@ endif()
 if(APPLE)
   list(APPEND EXTRA_CMAKE_ARGS "-DCMAKE_INSTALL_RPATH=@loader_path/../../..;@loader_path/..;@loader_path;@loader_path/../opt/spdlog_vendor/lib;@loader_path/../opt/console_bridge_vendor/lib")
 elseif(UNIX)
-  list(APPEND EXTRA_CMAKE_ARGS "-DCMAKE_INSTALL_RPATH=$ORIGIN:$ORIGIN/..:$ORIGIN/../opt/spdlog_vendor/lib:$ORIGIN/../opt/console_bridge_vendor/lib")
+  # Disable LTTng tracing on Linux (matches macOS/Windows defaults and avoids
+  # requiring system liblttng-ust-dev for self-contained builds).
+  list(APPEND EXTRA_CMAKE_ARGS
+    "-DCMAKE_INSTALL_RPATH=$ORIGIN/../../..:$ORIGIN/..:$ORIGIN:$ORIGIN/../opt/spdlog_vendor/lib:$ORIGIN/../opt/console_bridge_vendor/lib"
+    "-DTRACETOOLS_DISABLED=ON"
+    "-DTRACETOOLS_STATUS_CHECKING_TOOL=OFF"
+  )
 endif()
 if(CMAKE_TOOLCHAIN_FILE)
   list(APPEND EXTRA_CMAKE_ARGS "-DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}")
