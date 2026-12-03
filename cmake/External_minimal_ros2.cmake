@@ -67,7 +67,10 @@ if(NOT CYCLONEDDS_ENABLE_SSL)
   )
 endif()
 if(NOT WIN32)
-  list(APPEND EXTRA_CMAKE_ARGS "-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=TRUE")
+  list(APPEND EXTRA_CMAKE_ARGS
+    "-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=TRUE"
+    "-DCMAKE_POSITION_INDEPENDENT_CODE=ON"
+  )
 endif()
 if(APPLE)
   list(APPEND EXTRA_CMAKE_ARGS "-DCMAKE_INSTALL_RPATH=@loader_path/../../..;@loader_path/..;@loader_path;@loader_path/../opt/spdlog_vendor/lib;@loader_path/../opt/console_bridge_vendor/lib")
